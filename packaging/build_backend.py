@@ -7,6 +7,7 @@ Outputs:
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -96,6 +97,15 @@ def build_pyinstaller_backend() -> None:
         "edge_tts",
         "docx",
         "genanki",
+        "faster_whisper",
+        "ctranslate2",
+        "av",
+        "tokenizers",
+        "huggingface_hub",
+        "cv2",
+        "sounddevice",
+        "playwright",
+        "playwright.async_api",
         "jarvis.server",
         "jarvis.tool_bridge",
         "jarvis.wake_daemon",
@@ -132,6 +142,16 @@ def build_pyinstaller_backend() -> None:
         "jarvis",
         "--collect-binaries",
         "onnxruntime",
+        "--collect-all",
+        "faster_whisper",
+        "--collect-binaries",
+        "ctranslate2",
+        "--collect-binaries",
+        "av",
+        "--collect-binaries",
+        "cv2",
+        "--collect-all",
+        "playwright",
         # Exclude massive dev/test/GUI libs not needed in headless backend sidecar
         "--exclude-module",
         "pytest",
@@ -140,6 +160,8 @@ def build_pyinstaller_backend() -> None:
         "--exclude-module",
         "matplotlib",
     ]
+    if importlib.util.find_spec("_sounddevice_data") is not None:
+        cmd.extend(["--collect-all", "_sounddevice_data"])
     for mod in hidden_imports:
         cmd.extend(["--hidden-import", mod])
     cmd.append(str(entry))

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-os"
-version = "0.2.0"
+version = "0.2.1"
 description = "Autonomous cross-platform local OS assistant with a tactical HUD, zero-config AI brain routing (OpenRouter, Claude/ChatGPT/Gemini subscriptions, Ollama), local voice & Face ID"
 readme = "README.md"
 license = {text = "MIT"}
@@ -37,6 +37,7 @@ desktop = [
     "pyautogui>=0.9.54",
     "pyperclip>=1.9.0",
     "Pillow>=10.4.0",
+    "opencv-python-headless>=4.10.0",
     "pywebview>=5.1",
     "pynput>=1.7.7",
 ]
