@@ -1519,6 +1519,14 @@ def create_app(settings: JarvisSettings | None = None) -> FastAPI:
         for bin_name in ("google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge", "chrome"):
             bpath = shutil.which(bin_name)
             if bpath:
+                popen_kw: dict[str, Any] = {
+                    "stdout": subprocess.DEVNULL,
+                    "stderr": subprocess.DEVNULL,
+                }
+                if os.name != "nt":
+                    popen_kw["start_new_session"] = True
+                else:
+                    popen_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
                 subprocess.Popen(
                     [
                         bpath,
@@ -1528,9 +1536,7 @@ def create_app(settings: JarvisSettings | None = None) -> FastAPI:
                         "--new-window",
                         url,
                     ],
-                    start_new_session=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    **popen_kw,
                 )
                 return {
                     "ok": True,
@@ -1707,11 +1713,17 @@ def create_app(settings: JarvisSettings | None = None) -> FastAPI:
         for bin_name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "chrome"):
             bpath = shutil.which(bin_name)
             if bpath:
+                popen_kw_p: dict[str, Any] = {
+                    "stdout": subprocess.DEVNULL,
+                    "stderr": subprocess.DEVNULL,
+                }
+                if os.name != "nt":
+                    popen_kw_p["start_new_session"] = True
+                else:
+                    popen_kw_p["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
                 subprocess.Popen(
                     [bpath, f"--user-data-dir={profile_dir}", "--no-first-run", "--no-default-browser-check", "--new-window", url],
-                    start_new_session=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    **popen_kw_p,
                 )
                 return {"ok": True, "url": url, "status": _portal_status()}
         page = await runtime.browser_manager.ensure_page(visible=True)

@@ -38,6 +38,14 @@ async def launch_telegram_qr_window(
     ):
         bpath = shutil.which(bin_name)
         if bpath:
+            popen_kw: dict[str, Any] = {
+                "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL,
+            }
+            if os.name != "nt":
+                popen_kw["start_new_session"] = True
+            else:
+                popen_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             subprocess.Popen(
                 [
                     bpath,
@@ -47,9 +55,7 @@ async def launch_telegram_qr_window(
                     "--new-window",
                     TELEGRAM_WEB_URL,
                 ],
-                start_new_session=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                **popen_kw,
             )
             return {"ok": True, "method": "system_chrome", "url": TELEGRAM_WEB_URL}
 

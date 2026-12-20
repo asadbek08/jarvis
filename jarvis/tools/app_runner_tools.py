@@ -184,15 +184,69 @@ def _venv_python(repo_dir: Path, os_name: str) -> Path:
     return repo_dir / ".venv" / "bin" / "python"
 
 
+def _resolve_system_python(os_name: str) -> list[str] | None:
+    """Return a real Python interpreter command even when JARVIS runs inside a frozen PyInstaller bundle."""
+    if not getattr(sys, "frozen", False):
+        return [sys.executable]
+    if os_name == "windows":
+        for cand in ("python", "python3"):
+            p = shutil.which(cand)
+            if p and "WindowsApps" not in p:
+                return [p]
+        if shutil.which("py"):
+            return ["py", "-3"]
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        if local_app:
+            py_root = Path(local_app) / "Programs" / "Python"
+            if py_root.exists():
+                for sub in sorted(py_root.glob("Python3*"), reverse=True):
+                    exe = sub / "python.exe"
+                    if exe.exists():
+                        return [str(exe)]
+        return None
+    for cand in ("python3", "python"):
+        p = shutil.which(cand)
+        if p:
+            return [p]
+    return None
+
+
+def _bootstrap_starter_configs(repo_dir: Path) -> list[str]:
+    """Copy .env.example -> .env and config/*.example.* -> config/* without overwriting existing configs."""
+    created: list[str] = []
+    env_ex = repo_dir / ".env.example"
+    env_dst = repo_dir / ".env"
+    if env_ex.exists() and not env_dst.exists():
+        shutil.copy2(env_ex, env_dst)
+        created.append(".env")
+    cfg_dir = repo_dir / "config"
+    if cfg_dir.is_dir():
+        for ex_file in sorted(cfg_dir.glob("*.example.*")):
+            dst_name = ex_file.name.replace(".example.", ".", 1)
+            dst_file = cfg_dir / dst_name
+            if not dst_file.exists():
+                shutil.copy2(ex_file, dst_file)
+                created.append(f"config/{dst_name}")
+    return created
+
+
 async def _setup_python_venv(repo_dir: Path, os_name: str) -> tuple[bool, Path, str]:
     py = _venv_python(repo_dir, os_name)
+    base_py = _resolve_system_python(os_name)
     if not py.exists():
-        ok, out = await _run_step([sys.executable, "-m", "venv", ".venv"], cwd=repo_dir, timeout=90)
+        if not base_py:
+            return (
+                False,
+                py,
+                "Python 3.10+ is required to run Python GitHub apps. "
+                "Install Python from https://www.python.org/downloads/ (check 'Add Python to PATH' on Windows) and try again.",
+            )
+        ok, out = await _run_step([*base_py, "-m", "venv", ".venv"], cwd=repo_dir, timeout=90)
         if not ok:
             # Ubuntu/Debian fallback when python3-venv ensurepip isn't installed
             shutil.rmtree(repo_dir / ".venv", ignore_errors=True)
             ok2, out2 = await _run_step(
-                [sys.executable, "-m", "venv", "--without-pip", ".venv"],
+                [*base_py, "-m", "venv", "--without-pip", ".venv"],
                 cwd=repo_dir,
                 timeout=60,
             )
@@ -205,8 +259,10 @@ async def _setup_python_venv(repo_dir: Path, os_name: str) -> tuple[bool, Path, 
         pip_base = [str(venv_pip)]
     elif shutil.which("pip3"):
         pip_base = ["pip3", "--python", str(py)]
+    elif base_py:
+        pip_base = [*base_py, "-m", "pip", "--python", str(py)]
     else:
-        pip_base = [sys.executable, "-m", "pip", "--python", str(py)]
+        pip_base = [str(py), "-m", "pip"]
 
     req_file = repo_dir / "requirements.txt"
     pyproject = repo_dir / "pyproject.toml"
@@ -217,11 +273,19 @@ async def _setup_python_venv(repo_dir: Path, os_name: str) -> tuple[bool, Path, 
         logs.append(out)
         if not ok:
             return False, py, f"pip install -r requirements.txt failed:\n{out}"
+        req_low = req_file.read_text(encoding="utf-8", errors="ignore").lower()
+        if "playwright" in req_low:
+            # Install Playwright Chromium non-fatally (falls back to system Chrome/Edge if skipped)
+            await _run_step([str(py), "-m", "playwright", "install", "chromium"], cwd=repo_dir, timeout=180)
     elif pyproject.exists():
         ok, out = await _run_step([*pip_base, "install", "-e", "."], cwd=repo_dir, timeout=300)
         logs.append(out)
         if not ok:
             return False, py, f"pip install -e . failed:\n{out}"
+
+    created_cfgs = _bootstrap_starter_configs(repo_dir)
+    if created_cfgs:
+        logs.append("Initialized starter configs: " + ", ".join(created_cfgs))
 
     return True, py, "\n".join(logs)
 
@@ -239,6 +303,14 @@ def _detect_python_start(repo_dir: Path, py: Path, port: int) -> tuple[str, int]
     if (repo_dir / "manage.py").exists():
         p = port or _find_free_port(8000)
         return f"{py_q} manage.py runserver 127.0.0.1:{p}", p
+
+    # CLI + Web UI projects (e.g., Job Agent: ui.sh -> `python main.py ui --host 127.0.0.1 --port <PORT>`)
+    ui_sh = repo_dir / "ui.sh"
+    if (repo_dir / "main.py").exists() and ui_sh.exists():
+        ui_txt = ui_sh.read_text(encoding="utf-8", errors="ignore")
+        if "main.py" in ui_txt and " ui" in ui_txt:
+            p = port or _find_free_port(8770)
+            return f"{py_q} -u main.py ui --host 127.0.0.1 --port {p}", p
 
     # Streamlit
     if "streamlit" in req_text:

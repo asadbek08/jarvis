@@ -1135,6 +1135,10 @@ class SubscriptionBrainManager:
         if self.settings.os_name == "windows":
             subprocess.Popen(["cmd", "/c", "start", "cmd", "/k", login_cmd])
             return {"ok": True, "message": f"Opened Windows terminal for `{login_cmd}`."}
+        if self.settings.os_name == "macos":
+            osa_cmd = f'tell application "Terminal" to do script "{login_cmd}"'
+            subprocess.Popen(["osascript", "-e", osa_cmd])
+            return {"ok": True, "message": f"Opened macOS Terminal for `{login_cmd}`."}
         for term in ("gnome-terminal", "x-terminal-emulator", "konsole", "xfce4-terminal", "kitty", "alacritty"):
             tpath = shutil.which(term)
             if not tpath:

@@ -506,12 +506,15 @@ def _open_hud_window(url: str, settings: JarvisSettings, compact: bool = False) 
                 args.append("--window-size=760,640")
             else:
                 args.append("--start-fullscreen")
-            subprocess.Popen(
-                args,
-                start_new_session=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            popen_kw: dict[str, Any] = {
+                "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL,
+            }
+            if os.name != "nt":
+                popen_kw["start_new_session"] = True
+            else:
+                popen_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            subprocess.Popen(args, **popen_kw)
             return
     webbrowser.open(url)
 
@@ -543,12 +546,15 @@ def summon_jarvis_hud(
             if jarvis_bin.exists()
             else [sys.executable, "-m", "jarvis.cli", "ui", "--no-open"]
         )
-        subprocess.Popen(
-            cmd,
-            start_new_session=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        popen_kw2: dict[str, Any] = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if os.name != "nt":
+            popen_kw2["start_new_session"] = True
+        else:
+            popen_kw2["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen(cmd, **popen_kw2)
         deadline = time.time() + 14.0
         while time.time() < deadline:
             base_url = _find_running_jarvis_url(settings)

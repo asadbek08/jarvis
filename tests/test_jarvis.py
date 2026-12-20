@@ -2481,5 +2481,43 @@ async def test_email_followup_keeps_email_tools_and_blocks_gmail_browser_login(t
     assert "email_list_recent" in res.output
 
 
+def test_universal_github_app_launcher_job_agent_detection_and_configs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from jarvis.tools.app_runner_tools import (
+        _bootstrap_starter_configs,
+        _detect_python_start,
+        _resolve_system_python,
+    )
+
+    # 1. Starter configs (.env.example + config/*.example.*) auto-copy without overwriting
+    repo = tmp_path / "job-agent"
+    (repo / "config").mkdir(parents=True)
+    (repo / ".env.example").write_text("OPENROUTER_API_KEY=placeholder\n", encoding="utf-8")
+    (repo / "config" / "profile.example.yaml").write_text("name: Demo\n", encoding="utf-8")
+    (repo / "config" / "search.yaml").write_text("custom: keep\n", encoding="utf-8")
+    (repo / "config" / "search.example.yaml").write_text("custom: overwrite_bad\n", encoding="utf-8")
+
+    created = _bootstrap_starter_configs(repo)
+    assert ".env" in created
+    assert "config/profile.yaml" in created
+    assert "config/search.yaml" not in created
+    assert (repo / "config" / "search.yaml").read_text(encoding="utf-8") == "custom: keep\n"
+
+    # 2. Job-Agent-style CLI+UI repo auto-launches `main.py ui --host 127.0.0.1 --port ...`
+    (repo / "main.py").write_text("from src.runner import main\n", encoding="utf-8")
+    (repo / "ui.sh").write_text('exec "$DIR/.venv/bin/python" -u "$DIR/main.py" ui --host "$HOST" --port "$PORT"\n', encoding="utf-8")
+    cmd, port = _detect_python_start(repo, repo / ".venv" / "bin" / "python", 0)
+    assert "main.py ui --host 127.0.0.1 --port" in cmd
+    assert port >= 8770
+
+    # 3. Frozen desktop app falls back to system Python instead of jarvis-backend executable
+    monkeypatch.setattr("sys.frozen", True, raising=False)
+    sys_py = _resolve_system_python("linux")
+    assert sys_py and "python" in sys_py[0].lower()
+
+
+
 
 
