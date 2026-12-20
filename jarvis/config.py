@@ -20,7 +20,7 @@ _PROJECT_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 class JarvisSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(str(_PROJECT_ENV_FILE), ".env"),
+        env_file=(str(_PROJECT_ENV_FILE), str(default_data_dir() / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

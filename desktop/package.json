@@ -1,9 +1,9 @@
 {
   "name": "jarvis-os-desktop",
   "productName": "JARVIS OS",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "JARVIS OS — Autonomous Local AI Assistant & Tactical HUD",
-  "homepage": "https://github.com/asadbek08/jarvis-os",
+  "homepage": "https://github.com/asadbek08/jarvis",
   "author": "Asadbek <asadbek@jarvisos.local>",
   "main": "main.js",
   "scripts": {
@@ -75,15 +75,13 @@
         {
           "target": "dmg",
           "arch": [
-            "arm64",
-            "x64"
+            "arm64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "arm64",
-            "x64"
+            "arm64"
           ]
         }
       ]

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import socket
 import subprocess
 import threading
 import time
 import webbrowser
+from pathlib import Path
 
 import httpx
 import uvicorn
@@ -52,35 +54,62 @@ def _launch_chromium_app(url: str, settings: JarvisSettings, compact: bool = Fal
         "msedge",
         "chrome",
     ]
+    resolved_bins: list[str] = []
+    for bin_name in candidates:
+        p = shutil.which(bin_name)
+        if p:
+            resolved_bins.append(p)
+    # Standard macOS & Windows install paths (not always on PATH)
+    if settings.os_name == "macos":
+        for mac_path in (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ):
+            if Path(mac_path).exists():
+                resolved_bins.append(mac_path)
+    elif settings.os_name == "windows":
+        for env_k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            base = os.environ.get(env_k, "")
+            if not base:
+                continue
+            for rel in (
+                r"Google\Chrome\Application\chrome.exe",
+                r"Microsoft\Edge\Application\msedge.exe",
+                r"BraveSoftware\Brave-Browser\Application\brave.exe",
+            ):
+                wp = Path(base) / rel
+                if wp.exists():
+                    resolved_bins.append(str(wp))
+
     hud_profile = settings.data_dir / "hud_app_profile"
     hud_profile.mkdir(parents=True, exist_ok=True)
-    for bin_name in candidates:
-        path = shutil.which(bin_name)
-        if path:
-            # Dedicated --user-data-dir ensures Chrome opens truly full-screen & suppresses Chrome nag popups!
-            args = [
-                path,
-                f"--user-data-dir={hud_profile}",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--noerrdialogs",
-                "--disable-infobars",
-                "--disable-component-update",
-                "--check-for-update-interval=31536000",
-                "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT",
-                "--autoplay-policy=no-user-gesture-required",
-                "--class=jarvis-os",
-                f"--app={url}",
-            ]
-            if compact:
-                args.append("--window-size=760,640")
-            else:
-                args.append("--start-fullscreen")
-            subprocess.Popen(
-                args,
-                start_new_session=True,
-            )
-            return True
+    for path in resolved_bins:
+        # Dedicated --user-data-dir ensures Chrome opens truly full-screen & suppresses Chrome nag popups!
+        args = [
+            path,
+            f"--user-data-dir={hud_profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--noerrdialogs",
+            "--disable-infobars",
+            "--disable-component-update",
+            "--check-for-update-interval=31536000",
+            "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT",
+            "--autoplay-policy=no-user-gesture-required",
+            "--class=jarvis-os",
+            f"--app={url}",
+        ]
+        if compact:
+            args.append("--window-size=760,640")
+        else:
+            args.append("--start-fullscreen")
+        popen_kw: dict = {}
+        if settings.os_name != "windows":
+            popen_kw["start_new_session"] = True
+        subprocess.Popen(args, **popen_kw)
+        return True
     return False
 
 

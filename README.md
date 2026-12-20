@@ -5,37 +5,103 @@
 <h1 align="center">JARVIS OS</h1>
 
 <p align="center">
-  Autonomous cross-platform (Linux, macOS &amp; Windows) local OS assistant with a tactical desktop HUD, zero-config multi-brain AI routing (OpenRouter free swarm, existing Claude / ChatGPT / Gemini subscriptions, or 100% offline Ollama), hands-free acoustic wake &amp; local Face ID, persistent browser automation, and interactive study tools.
+  <strong>Your free, local Tony Stark–style AI desktop assistant for studying, coding, university portals, Gmail, Telegram, and hands-free voice — zero paid API required.</strong>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-06b6d4.svg" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/python-3.10%2B-3b82f6.svg" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-10b981.svg" alt="Platforms" />
+  <a href="https://github.com/asadbek08/jarvis/releases/latest"><img src="https://img.shields.io/badge/Download-Windows%20%7C%20macOS%20%7C%20Linux-06b6d4?style=for-the-badge&logo=github" alt="Download Desktop App" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/cost-%240%20Free%20Stack-3b82f6?style=for-the-badge" alt="$0 Free Stack" />
 </p>
 
 ![JARVIS OS Tactical HUD Overview](docs/screenshots/hud-overview.png)
 
-**HUD Walkthrough:** [Watch `docs/demo/onboarding.mp4`](docs/demo/onboarding.mp4) (tactical cockpit, 3-path **Connect Your AI Brain** wizard, grouped model picker with effort slider, palette switching, tools & skills panel, and interactive study quiz modal).
+---
+
+## Easy Install (No Coding Needed)
+
+### Option 1: 1-Click Desktop App (Recommended for Most Students)
+
+Download the native installer for your OS from the **[Latest GitHub Release](https://github.com/asadbek08/jarvis/releases/latest)** — double-click to install and launch (no Python or terminal required):
+
+| Operating System | Download File | Notes |
+| :--- | :--- | :--- |
+| **Windows 10 / 11** | `JARVIS-OS-*-win-x64.exe` *(Installer or Portable)* | Double-click to install; click *More info -> Run anyway* if Windows SmartScreen prompts for unsigned indie apps |
+| **macOS (Apple Silicon)** | `JARVIS-OS-*-mac-arm64.dmg` | Drag **JARVIS OS** to Applications; on first launch right-click -> **Open** |
+| **Linux** | `JARVIS-OS-*-linux-x64.AppImage` or `.deb` | `chmod +x JARVIS-OS-*.AppImage && ./JARVIS-OS-*.AppImage` |
+
+### Option 2: 1-Command Source Install (Full Browser + Voice + Study Extras)
+
+Requires **Python 3.10+** and Chrome/Edge/Chromium:
+
+**Windows (PowerShell):**
+```powershell
+git clone https://github.com/asadbek08/jarvis.git
+cd jarvis
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+**Linux / macOS:**
+```bash
+git clone https://github.com/asadbek08/jarvis.git
+cd jarvis
+./install.sh
+```
+
+The installer sets up `.venv`, installs dependencies + Playwright Chromium, creates `.env` automatically (no text editor needed), and opens the **JARVIS OS HUD** right away.
+
+> Pass `--no-launch` (Linux/macOS) or `-NoLaunch` (Windows) to install without launching immediately.
 
 ---
 
-## Overview
+## Built for Students & Developers
 
-JARVIS OS combines a local FastAPI + WebSocket control plane with an autonomous ReAct agent loop and a live desktop HUD so you can control your computer, research the web, check email/Telegram/university portals, code in your workspaces, and study interactively — **with or without an OpenRouter API key**:
+- **Turn Lecture PDFs & Past Exams into Interactive Study Modes:** Drop any lecture PDF or topic and JARVIS opens a timed full-screen **MCQ Practice Quiz** (instant grading, explanations, retry-missed, coaching) or builds **Anki Flashcard Decks** (`.apkg`, `.tsv`, and interactive HTML).
+- **Silent University Portal, Gmail & Telegram Assistant:** Checks exam dates, bookings, and course materials (automatically downloading lecture PDFs into one folder), triages unread Gmail, and summarizes Telegram chats — keeping logins local in `~/.jarvis-os/browser_profile` with zero password storage.
+- **Works Free — Even Without an OpenRouter Key:** Pick **any 1** of 3 AI brain paths right inside the HUD wizard (no `.env` editing):
+  1. **Free Cloud Model Swarm ($0):** Paste a free [OpenRouter](https://openrouter.ai/keys) key (plus optional free Groq / Cerebras keys) inside the HUD to unlock 20+ free coding, web search & vision models with automatic failover.
+  2. **Your Existing AI Subscription (No API Key):** Already pay for **Claude Pro**, **ChatGPT Plus/Pro**, or **Gemini Pro**? Sign in once via official browser OAuth (`claude`, `codex`, or `agy`) — JARVIS automatically routes chat, coding, web lookups, and portal tasks through it.
+  3. **100% Offline Local AI (Ollama):** Install [Ollama](https://ollama.com/download) and run `ollama pull qwen2.5-coder:7b` for completely private, offline coding and tools.
+- **Hands-Free Voice, Acoustic Wake & Local Face ID:** Offline English speech-to-text, British neural TTS (`en-GB-RyanNeural`), personal calibration for **Double-Clap** wake & **Finger-Snap** sleep, and offline 128-D **OpenCV YuNet + SFace** biometric lock + backup PIN.
 
-- **Zero-dead-end AI brain routing:** Runs on **any** combination of:
-  1. **Free Cloud Model Swarm ($0):** Dynamic OpenRouter free-model discovery + automatic 429/5xx failover, plus optional ultra-fast free Groq / Cerebras lanes and budget-capped Turbo routing.
-  2. **Your Existing AI Subscriptions (no API key required):** 1-click OAuth connection to **Claude Pro/Max** (`claude`), **ChatGPT Plus/Pro** (`codex`), or **Gemini Pro** (`agy`) — with live 5h/weekly quota tracking and an authenticated local `jarvis-tool` bridge so connected subscriptions handle chat, coding, live web prefetch, and portal tasks automatically even when no cloud API key is configured.
-  3. **100% Offline Local AI (Ollama):** Auto-detects running Ollama models on `http://127.0.0.1:11434` and falls back seamlessly to prompt-based JSON tool calling if a local model lacks native tool support.
-- **Tactical desktop HUD:** Real-time Arc Reactor status core, live hardware telemetry (CPU, RAM, disk, battery, CPU/SSD temperature, thermal fan dB estimate), live OpenRouter spend & credit monitoring, 4 HUD color palettes, grouped model picker with `Low / Medium / High / XHigh` effort scrubbing, and session history.
-- **Persistent silent browser automation:** Uses an isolated Playwright Chromium profile (`~/.jarvis-os/browser_profile`) so authenticated sessions (university portals, Gmail/Outlook Web, Telegram Web) persist across runs without storing passwords.
-- **Hands-free voice, acoustic wake & local Face ID:** Offline English speech-to-text (NVIDIA Parakeet TDT v2 / faster-whisper), neural British TTS (`en-GB-RyanNeural`), personal 16-band spectral calibration for **Double-Clap** wake and **Finger-Snap** sleep (with OS background wake daemon), and offline 128-D **OpenCV YuNet + SFace** biometric Face ID + backup PIN lock.
-- **Interactive study & inline visuals:** Generates full-screen timed **MCQ Quizzes** (with instant grading, topic breakdown, retry-missed, and JARVIS coaching) and **Anki Flashcard Decks** (`.tsv`, `.apkg`, and interactive HTML), plus inline charts, tables, and diagrams rendered directly in chat.
-- **Extensible local OS tool suite:** 40+ built-in tools (Bash/PowerShell, Python runner, surgical `read_file`/`edit_file`, live web search, screen vision, GitHub repo cloner & background app manager, Gmail OAuth2/IMAP, Telegram Bot/Telethon/Web, persistent cron scheduler, and parallel subagents) plus drop-in Python plugins in `~/.jarvis-os/plugins/`.
+---
+
+## Live HUD Walkthrough
+
+![JARVIS OS Walkthrough Preview](docs/demo/preview.gif)
+
+[Watch full-resolution HD video (`docs/demo/onboarding.mp4`)](docs/demo/onboarding.mp4)
+
+### Zero-Config Brain Onboarding Wizard
+
+Connect a free OpenRouter/Groq/Cerebras key, link your existing Claude/ChatGPT/Gemini subscription, or detect local Ollama models directly inside the HUD — zero terminal or `.env` editing required.
+
+![Connect Your AI Brain Onboarding Wizard](docs/screenshots/brain-onboarding.png)
+
+### Grouped Model Picker & Effort Slider
+
+Switch seamlessly across **Auto-Pool**, **Claude / ChatGPT / Gemini Pro** subscriptions, **OpenRouter**, **Groq / Cerebras**, and **Local Ollama** models, with a smooth scrubbable `Low / Medium / High / XHigh` effort slider.
+
+![Grouped Model Picker with Effort Slider](docs/screenshots/model-picker.png)
+
+### Interactive Study Modal (MCQs & Flashcards)
+
+Practice with live timer, instant grading, explanations, weak-topic breakdown, and AI coaching right inside JARVIS.
+
+![Interactive MCQ Study Modal](docs/screenshots/interactive-study.png)
+
+### 40+ Armed Local & Web Tools + Agent Skills
+
+Inspect every registered tool, load open-source `SKILL.md` workflows from `~/.jarvis-os/skills/`, and audit every action in real time.
+
+![Tools and Agent Skills Panel](docs/screenshots/tools-skills.png)
+
+---
+
+## Architecture
 
 ```text
-User (Desktop HUD / Hands-Free Voice / Acoustic Wake / CLI / Telegram Remote)
+User (Native Desktop App / HUD / Hands-Free Voice / Acoustic Wake / CLI / Telegram)
                                       |
                                       v
               FastAPI + WebSocket Control Plane (127.0.0.1:8765)
@@ -58,105 +124,19 @@ User (Desktop HUD / Hands-Free Voice / Acoustic Wake / CLI / Telegram Remote)
 
 ---
 
-## Tactical Desktop HUD
-
-Launch the desktop HUD anytime with `./install.sh` (first run) or `.venv/bin/jarvis ui`.
-
-### Zero-Config Brain Onboarding Wizard
-
-On a fresh install — or anytime from **Brains -> API Keys & Local AI** — connect a free OpenRouter/Groq/Cerebras key, sign into an existing Claude/ChatGPT/Gemini subscription, or detect local Ollama models right inside the HUD without editing `.env` manually.
-
-![Connect Your AI Brain Onboarding Wizard](docs/screenshots/brain-onboarding.png)
-
-### Grouped Model Picker & Effort Slider
-
-Switch effortlessly across **All / Auto-Pool**, connected **Claude / ChatGPT / Gemini Pro** subscriptions, **OpenRouter**, **Groq / Cerebras**, and **Local Ollama** models, with a smooth scrubbable `Low / Medium / High / XHigh` reasoning-effort slider.
-
-![Grouped Model Picker with Effort Slider](docs/screenshots/model-picker.png)
-
-### Interactive Study Modal (MCQs & Flashcards)
-
-Generate timed practice quizzes or Anki decks directly from lecture PDFs, notes, or any topic and practice inside the built-in full-screen study modal with live grading and coaching.
-
-![Interactive MCQ Study Modal](docs/screenshots/interactive-study.png)
-
-### Armed Local & Web Tools + Open-Source Agent Skills
-
-Inspect every registered tool, load progressive-disclosure `SKILL.md` workflows into `~/.jarvis-os/skills/`, and audit every executed action in real time.
-
-![Tools and Agent Skills Panel](docs/screenshots/tools-skills.png)
-
----
-
-## 3 Zero-Friction AI Brain Paths
-
-JARVIS works out of the box with **any one** of these paths (or all three combined):
-
-| Brain Path | Cost | API Key Needed? | Best For |
-| :--- | :--- | :--- | :--- |
-| **OpenRouter Free Swarm** (+ optional Groq / Cerebras) | `$0` free tier (optional budget-capped Turbo) | Free key pasted inside HUD | 20+ free coding, web search & vision models with automatic failover |
-| **Existing AI Subscription** (`claude`, `codex`, `agy`) | Uses your existing subscription | **No** (1-click browser OAuth) | Deep reasoning, multi-file workspace coding, authenticated portal workflows |
-| **Local Offline AI (Ollama)** | `$0` (100% local) | **No** (auto-detected) | Fully private offline chat, coding, and tool calling (`ollama pull qwen2.5-coder:7b`) |
-
----
-
-## Quick Start (One Command)
-
-### Prerequisites
-
-- **Python 3.10+** (`python3`, `python3-venv`)
-- **Google Chrome** or Chromium (for the desktop HUD app window and Playwright automation)
-
-### Linux / macOS
+## CLI Reference (For Terminal Users)
 
 ```bash
-git clone https://github.com/asadbek08/jarvis.git
-cd jarvis
-./install.sh
-```
-
-### Windows (PowerShell)
-
-```powershell
-git clone https://github.com/asadbek08/jarvis.git
-cd jarvis
-.\install.ps1
-```
-
-The installer creates `.venv`, installs dependencies (automatically falling back to core packages if optional OS audio headers are absent), installs Playwright Chromium, initializes `.env` from `.env.example` without overwriting existing configs, and opens the **JARVIS OS HUD** automatically.
-
-> Pass `--no-launch` (Linux/macOS) or `-NoLaunch` (Windows) to install without opening the HUD immediately.
-
----
-
-## CLI Reference
-
-```bash
-# Launch the Desktop Floating HUD & local API server
-jarvis ui
-jarvis ui --compact        # Compact always-on-top floating bar
-jarvis ui --no-open        # Headless backend only (http://127.0.0.1:8765)
-
-# Interactive terminal setup wizard (OpenRouter optional if using Subscriptions or Ollama)
-jarvis setup
-
-# Inspect active models across OpenRouter, Fast-Lanes, Local Ollama, and Subscriptions
-jarvis models
-
-# Diagnose setup, connected subscriptions, local Ollama, and optional extras
-jarvis doctor
-
-# Interactive terminal chat or one-shot autonomous command
-jarvis chat
-jarvis run "Read ~/Downloads/lecture4.pdf, generate 10 MCQs, and open the interactive quiz"
-
-# Always-on OS background wake daemon (Double-Clap / 'Hey Jarvis' wake, Finger-Snap sleep)
-jarvis wake-daemon --install-autostart
-jarvis wake-daemon --status
-
-# Hands-free terminal voice loop or Telegram remote control bridge
-jarvis voice
-jarvis telegram-bot
+jarvis ui                               # Launch the Desktop Floating HUD
+jarvis ui --compact                     # Compact always-on-top command bar
+jarvis setup                            # Interactive terminal setup wizard
+jarvis doctor                           # Check AI brains, Ollama & optional modules
+jarvis models                           # List all active models
+jarvis chat                             # Interactive terminal chat
+jarvis run "Generate 10 MCQs from ~/Downloads/lecture4.pdf"
+jarvis wake-daemon --install-autostart  # Linux systemd Double-Clap / 'Hey Jarvis' wake service
+jarvis voice                            # Terminal voice loop
+jarvis telegram-bot                     # Remote-control your laptop from Telegram
 ```
 
 ---
@@ -164,15 +144,15 @@ jarvis telegram-bot
 ## Extending JARVIS with Plugins & Skills
 
 - **Custom Python Tool Plugins:** Drop any `.py` file into `~/.jarvis-os/plugins/` exposing `register(registry, context)` to add new tools (Notion, Obsidian, Google Calendar, custom scrapers) — loaded automatically on startup.
-- **Open-Source `SKILL.md` Workflows:** Place modular `SKILL.md` workflows under `~/.jarvis-os/skills/` (or install them via the HUD Skills manager); JARVIS injects matching skills on demand via progressive disclosure.
+- **Open-Source `SKILL.md` Workflows:** Place modular `SKILL.md` workflows under `~/.jarvis-os/skills/` (or install them from the HUD Skills tab); JARVIS injects matching skills on demand via progressive disclosure.
 
 ---
 
 ## Security, Privacy & Safety
 
-- **Local-first data:** Conversations, long-term memories, action audit logs (`~/.jarvis-os/jarvis.db`), browser cookies (`~/.jarvis-os/browser_profile`), and Face ID embeddings stay strictly on your machine and are excluded by `.gitignore`.
-- **Biometric lock gate:** When Face ID (offline OpenCV YuNet + SFace 128-D) is enrolled, every new HUD launch starts locked and blocks private tools/endpoints until verified via camera or backup PIN.
-- **Destructive command guard:** Critical power/system commands (`shutdown`, `reboot`, `poweroff`, destructive deletions) require explicit confirmation phrases in the current user turn, and `JARVIS_EXECUTION_MODE` can be switched between `autopilot`, `smart`, and `strict` at any time.
+- **Local-first data:** Conversations, memories, audit logs (`~/.jarvis-os/jarvis.db`), browser cookies (`~/.jarvis-os/browser_profile`), and Face ID embeddings stay strictly on your machine and are excluded by `.gitignore`.
+- **Safe default execution mode:** Fresh installs default to `JARVIS_EXECUTION_MODE=smart` (auto-runs safe study/search/read actions and asks before risky shell/send commands); power users can switch to `autopilot` or `strict` anytime.
+- **Biometric lock & destructive command guard:** When Face ID is enrolled, every new HUD launch starts locked until verified via camera or backup PIN. Critical power/destructive commands require explicit confirmation in the current message.
 
 ---
 

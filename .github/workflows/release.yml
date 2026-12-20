@@ -44,7 +44,7 @@ jobs:
       - name: Install Python dependencies & PyInstaller
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e . Pillow onnxruntime pyinstaller
+          python -m pip install -e . Pillow onnxruntime edge-tts python-docx genanki pyinstaller
 
       - name: Bundle JARVIS Python backend sidecar & icons
         run: python packaging/build_backend.py

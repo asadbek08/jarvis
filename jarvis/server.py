@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import tempfile
 import time
 from contextlib import asynccontextmanager
@@ -296,6 +297,8 @@ def _mask_key(val: str) -> str:
 
 
 def _target_env_file(settings: JarvisSettings) -> Path:
+    if getattr(sys, "frozen", False):
+        return settings.data_dir / ".env"
     if settings.data_dir.resolve() == default_data_dir().resolve():
         return _PROJECT_ENV_FILE
     return settings.data_dir / ".env"
