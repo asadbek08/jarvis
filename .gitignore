@@ -1,0 +1,34 @@
+# Environment & Secrets (NEVER commit personal keys!)
+.env
+.env.*
+!.env.example
+
+# Python Virtual Environments & Build Artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+node_modules/
+desktop/resources/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local User Data, Memory DBs, Face Embeddings & Logs
+.jarvis-os/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Desktop App Build Artifacts
+desktop/node_modules/
+desktop/dist/
+desktop/resources/backend/
+packaging/_build_work/

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-os"
+version = "0.2.0"
+description = "Autonomous cross-platform local OS assistant with a tactical HUD, zero-config AI brain routing (OpenRouter, Claude/ChatGPT/Gemini subscriptions, Ollama), local voice & Face ID"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Asadbek Iskandarov"}]
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    "python-dotenv>=1.0.1",
+    "typer>=0.12.3",
+    "rich>=13.7.1",
+    "psutil>=6.0.0",
+    "pypdf>=4.2.0",
+    "beautifulsoup4>=4.12.3",
+    "html2text>=2024.2.26",
+    "ddgs>=9.0.0",
+    "websockets>=12.0",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+browser = [
+    "playwright>=1.46.0",
+]
+desktop = [
+    "mss>=9.0.1",
+    "pyautogui>=0.9.54",
+    "pyperclip>=1.9.0",
+    "Pillow>=10.4.0",
+    "pywebview>=5.1",
+    "pynput>=1.7.7",
+]
+voice = [
+    "SpeechRecognition>=3.10.4",
+    "edge-tts>=6.1.12",
+    "pyttsx3>=2.90",
+    "faster-whisper>=1.0.3",
+    "sounddevice>=0.4.7",
+    "numpy>=1.26.4",
+]
+comms = [
+    "telethon>=1.36.0",
+    "python-docx>=1.1.2",
+    "genanki>=0.13.1",
+]
+all = [
+    "jarvis-os[browser,desktop,voice,comms]",
+]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.7",
+]
+
+[project.scripts]
+jarvis = "jarvis.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["jarvis*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

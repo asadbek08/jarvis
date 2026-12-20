@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>JARVIS OS — Initializing</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: radial-gradient(circle at 50% 42%, #0d1d3a 0%, #040914 70%);
+    color: #e6f2ff;
+    font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    user-select: none; overflow: hidden;
+  }
+  .ring {
+    width: 112px; height: 112px; border-radius: 50%;
+    border: 3px solid rgba(56, 189, 248, 0.18);
+    border-top-color: #38bdf8;
+    border-right-color: #22d3ee;
+    animation: spin 1.05s linear infinite;
+    box-shadow: 0 0 36px rgba(56, 189, 248, 0.25);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h1 {
+    margin: 1.4rem 0 0.35rem; font-size: 1.35rem; letter-spacing: 0.2em;
+    color: #38bdf8; font-weight: 800;
+  }
+  p {
+    margin: 0; font-size: 0.85rem; color: #8ea9c9; letter-spacing: 0.04em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+</head>
+<body>
+  <div class="ring"></div>
+  <h1>J.A.R.V.I.S. OS</h1>
+  <p id="status">INITIALIZING LOCAL NEURAL BACKEND...</p>
+</body>
+</html>
