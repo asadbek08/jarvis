@@ -413,6 +413,21 @@ def register_browser_tools(
         wait_ms: int = 2500,
         visible: bool = False,
     ) -> ToolResult:
+        low_u = (url or "").strip().lower()
+        # Never pop open a Google sign-in window for mail.google.com when IMAP is already authenticated!
+        if (
+            not visible
+            and "mail.google.com" in low_u
+            and browser_manager.settings.email_address
+            and browser_manager.settings.email_password
+        ):
+            return ToolResult(
+                ok=False,
+                output=(
+                    "Gmail is ALREADY authenticated via fast IMAP — do NOT open mail.google.com in the browser. "
+                    "Call `email_list_recent(limit=5, unread_only=False)` (or `unread_only=True`) or `email_send` directly."
+                ),
+            )
         page = await browser_manager.ensure_page(visible=visible)
         await page.goto(url, wait_until="domcontentloaded", timeout=35000)
         try:

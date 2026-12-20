@@ -244,6 +244,14 @@ def register_email_tools(
 
             status, data = imap.search(None, query_str)
             if status != "OK" or not data or not data[0]:
+                if unread_only and not search_query:
+                    return ToolResult(
+                        ok=True,
+                        output=(
+                            "Connected to Gmail (IMAP): 0 unread emails in INBOX. "
+                            "Call email_list_recent(limit=5, unread_only=False) if the user wants recent already-read emails."
+                        ),
+                    )
                 return ToolResult(ok=True, output="No emails matched the query.")
 
             ids = data[0].split()[-limit:][::-1]

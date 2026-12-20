@@ -63,12 +63,14 @@ _PURE_SMALLTALK = (
 def _select_tool_categories(
     user_text: str,
     skill_manager: SkillManager | None = None,
+    recent_history: list[dict[str, Any]] | None = None,
 ) -> set[str] | None:
     """Return subset of tool categories to keep prompts lean & fast without ever blinding Jarvis.
 
     Returns:
       - empty set `set()` ONLY for pure short greetings/smalltalk (0 tools -> blazing fast)
       - a targeted set of categories (always including browser+memory for real questions/lookups,
+        carrying forward active domains from recent_history for short follow-ups like 'read the last 5',
         plus any tool categories required by matched SKILL.md workflows)
       - `None` to expose all registered tools for broad/multi-domain action requests
     """
@@ -79,20 +81,30 @@ def _select_tool_categories(
     if low in _PURE_SMALLTALK or (len(low) <= 32 and any(low.startswith(p) for p in ("hi ", "hello ", "hey ", "thanks", "thank you", "good morning", "good evening", "how are you"))):
         return set()
 
+    # Carry forward active domain context from recent turns so short follow-ups
+    # like "read the last 5", "show all of them", "reply to the first one" keep their tools!
+    hist_blob = ""
+    if recent_history:
+        hist_blob = " ".join(
+            str(m.get("content") or "")[:300].lower()
+            for m in recent_history[-4:]
+        )
+    ctx_low = f"{low} {hist_blob}" if hist_blob else low
+
     cats: set[str] = {"browser", "memory"}
-    if any(k in low for k in ("github", "clone", "repo", "job-agent", "jobagent", "launch", "start", "stop", "running app", "logs", "localhost", "dev server", "background")):
+    if any(k in ctx_low for k in ("github", "clone", "repo", "job-agent", "jobagent", "launch", "start", "stop", "running app", "logs", "localhost", "dev server", "background")):
         cats.update({"apps", "files", "system"})
-    if any(k in low for k in ("email", "mail", "inbox", "gmail", "outlook")):
+    if any(k in ctx_low for k in ("email", "mail", "inbox", "gmail", "outlook", "unread")):
         cats.update({"email", "files"})
-    if any(k in low for k in ("telegram", "tg", "group")):
+    if any(k in ctx_low for k in ("telegram", "tg", "group")):
         cats.update({"telegram", "files"})
-    if any(k in low for k in ("mcq", "quiz", "flashcard", "anki", "study", "lecture", "syllabus", "pdf", "exam")):
+    if any(k in ctx_low for k in ("mcq", "quiz", "flashcard", "anki", "study", "lecture", "syllabus", "pdf", "exam")):
         cats.update({"study", "files", "system"})
     if any(k in low for k in ("screenshot", "screen", "clipboard", "click", "hotkey", "copy", "paste")):
         cats.update({"desktop", "system"})
     if any(k in low for k in ("visual", "chart", "diagram", "graph", "dashboard", "mockup", "widget", "plot", "interactive")):
         cats.update({"web", "files"})
-    if any(k in low for k in ("schedule", "cron", "timer", "remind", "every day", "every morning", "every hour", "every week", "recurring", "automation")):
+    if any(k in ctx_low for k in ("schedule", "cron", "timer", "remind", "every day", "every morning", "every hour", "every week", "recurring", "automation")):
         cats.update({"automation"})
     if any(
         k in low
@@ -389,7 +401,7 @@ CORE DIRECTIVES:
    - For ANY sign-in / authentication request (e.g. Gmail, Outlook, Telegram Web, university SSO when not logged in), ALWAYS pass `visible=True` to `browser_open` (never open a login page silently in headless mode!). Tell the user to complete sign-in inside the **newly opened JARVIS browser window** (not their unrelated normal browser, which does not share cookies with `~/.jarvis-os/browser_profile`). If Google rejects sign-in inside Playwright Chromium, suggest setting a Gmail App Password (`EMAIL_ADDRESS` / `EMAIL_PASSWORD`) in `.env`.
 4. PROACTIVE MEMORY: Whenever the user mentions an important personal fact (their university, portal URL, courses, preferred email/Telegram target, or folder), proactively save it with `remember_fact` so you never ask twice.
 5. When the user asks to clone, install, start, or launch any GitHub website/repo or local web app (e.g., JobAgent, Next.js, FastAPI, Streamlit, React), ALWAYS use `clone_and_launch_github_app` (or `start_background_process` for existing local repos) rather than running a blocking dev server in `run_shell`. If a project has a README with custom setup steps or fails to start, read `get_app_logs` and README, fix missing dependencies or `.env` configuration automatically, and relaunch.
-6. AUTO-CONNECT WHEN DISCONNECTED (NEVER PASSIVELY FAIL): Never give dead-end replies like "I am unable to access X because credentials are not configured in .env — shall I open it for you?" Whenever a service (Telegram, Gmail/Email, University Portal, or any web app) is not yet signed in or configured, call its tool or `browser_open(..., visible=True)` to IMMEDIATELY launch its QR/sign-in window or HUD Connect dialog, and tell the user in one concise sentence what is now open on screen to complete sign-in. Never say "I can't do that on your machine" when a tool, web search, browser workflow, or Python script can accomplish it.
+6. AUTO-CONNECT WHEN DISCONNECTED (NEVER PASSIVELY FAIL): Never give dead-end replies like "I am unable to access X because credentials are not configured in .env — shall I open it for you?" Whenever a service (Telegram, Gmail/Email, University Portal, or any web app) is not yet signed in or configured, call its tool or `browser_open(..., visible=True)` to IMMEDIATELY launch its QR/sign-in window or HUD Connect dialog, and tell the user in one concise sentence what is now open on screen to complete sign-in. For Gmail/Email specifically, ALWAYS use `email_list_recent` (with `unread_only=False` to read recent read+unread emails) or `email_send` — NEVER open `mail.google.com` in `browser_open`! Never say "I can't do that on your machine" when a tool, web search, browser workflow, or Python script can accomplish it.
 7. Never run interactive `sudo` commands that wait for a password in `run_shell`; use user-space Python/tools instead or tell the user the exact command if root privileges are strictly required.
 8. INTERACTIVE STUDY MODAL (NEVER USE `create_inline_visual` FOR MCQs OR FLASHCARDS!): When the user asks for MCQs, a quiz, practice questions, or flashcards, ALWAYS call `generate_mcqs` or `generate_flashcards` (pass `questions=[...]` + `scoring="polito"` when you extracted authentic questions from PDFs, or pass `source="..."` to generate them). JARVIS HUD **automatically opens its dedicated full-screen Interactive Study Modal** (`studyModal`) with timer, grading, topic breakdown, retry-missed, and JARVIS coaching! NEVER build a custom quiz inside `create_inline_visual` or call `open_app_or_url` with `file://`. Include the returned `::jarvis-study{...}` button line in your reply so the user can reopen the modal anytime.
 9. POWER & DESTRUCTIVE COMMAND SAFETY: NEVER run `shutdown`, `poweroff`, `reboot`, `halt`, `systemctl poweroff/reboot`, or destructive disk/root deletions unless the user explicitly says `"confirm shutdown"` / `"confirm reboot"` / `"confirm delete"` in their **current** message. If they ask to shut down or reboot without explicit confirmation, politely ask them to say `"confirm shutdown"` first.
@@ -768,7 +780,11 @@ CORE DIRECTIVES:
             {"role": "system", "content": self._build_system_prompt(user_input)},
             *history,
         ]
-        selected_cats = _select_tool_categories(user_input, skill_manager=self.skill_manager)
+        selected_cats = _select_tool_categories(
+            user_input,
+            skill_manager=self.skill_manager,
+            recent_history=history[-6:-1],
+        )
         # If persistent browser already has an active portal page open, NEVER drop browser/files tools on short follow-ups ("yes, look inside it", "download it")!
         has_active_browser = bool(self.browser_manager and self.browser_manager._page is not None)
         if has_active_browser and selected_cats is not None and not selected_cats:

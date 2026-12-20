@@ -2454,4 +2454,32 @@ async def test_portal_persistence_directives_and_agy_tool_step_flush(
     assert any(e["type"] == "tool_result" and e["tool"] == "run_command" and e["ok"] is True for e in emitted)
 
 
+@pytest.mark.asyncio
+async def test_email_followup_keeps_email_tools_and_blocks_gmail_browser_login(tmp_path: Path) -> None:
+    from jarvis.core.agent import _select_tool_categories
+
+    # 1. Short follow-up ("read the last 5") inherits the active 'email' tool category from recent turns
+    recent = [
+        {"role": "user", "content": "Read my latest 5 unread emails and summarize urgent ones"},
+        {"role": "assistant", "content": "You have no unread emails in your inbox."},
+    ]
+    cats = _select_tool_categories("read the last 5", recent_history=recent)
+    assert cats is None or "email" in cats
+
+    # 2. browser_open on mail.google.com refuses to pop up a browser login when IMAP is already authenticated
+    settings = JarvisSettings(
+        OPENROUTER_API_KEY="sk-or-test-key",
+        JARVIS_DATA_DIR=tmp_path / "data_imap_guard",
+        EMAIL_ADDRESS="student@gmail.com",
+        EMAIL_PASSWORD="abcdefghijklmnop",
+    )
+    settings.ensure_dirs()
+    pool = OpenRouterFreePool(settings)
+    reg, _, _ = build_default_registry(settings, pool)
+    res = await reg.execute("browser_open", {"url": "https://mail.google.com/mail/u/0/#inbox", "visible": False})
+    assert res.ok is False
+    assert "email_list_recent" in res.output
+
+
+
 
