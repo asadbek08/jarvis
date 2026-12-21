@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, dialog, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, session, shell } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
@@ -235,6 +235,40 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'splash.html'));
+  mainWindow.maximize();
+
+  // Native window control IPC for HUD topbar Minimize / Maximize / Fullscreen buttons
+  ipcMain.handle('jarvis-win-minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+      mainWindow.minimize();
+      return true;
+    }
+    return false;
+  });
+  ipcMain.handle('jarvis-win-toggle-maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isFullScreen()) {
+        mainWindow.setFullScreen(false);
+        return false;
+      }
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize();
+        return false;
+      }
+      mainWindow.maximize();
+      return true;
+    }
+    return false;
+  });
+  ipcMain.handle('jarvis-win-toggle-fullscreen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const next = !mainWindow.isFullScreen();
+      mainWindow.setFullScreen(next);
+      return next;
+    }
+    return false;
+  });
 
   // Open external links in the user's default browser; keep localhost JARVIS outputs inside app
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

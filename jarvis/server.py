@@ -1180,6 +1180,60 @@ def create_app(settings: JarvisSettings | None = None) -> FastAPI:
                 pass
         return {"ok": True, "notified": notified}
 
+    def _minimize_hud_app_windows() -> bool:
+        """Best-effort native minimize for dedicated JARVIS HUD Chrome --app windows."""
+        import shutil
+        import subprocess
+
+        os_name = runtime.settings.os_name
+        if os_name == "windows":
+            try:
+                import ctypes
+
+                hwnd = ctypes.windll.user32.GetForegroundWindow()
+                if hwnd:
+                    ctypes.windll.user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+                    return True
+            except Exception:
+                return False
+        if os_name == "macos":
+            try:
+                subprocess.run(
+                    [
+                        "osascript",
+                        "-e",
+                        'tell application "System Events" to keystroke "m" using command down',
+                    ],
+                    timeout=2.0,
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return True
+            except Exception:
+                return False
+        # Linux X11 / XWayland via xdotool (note: native Wayland titlebar minimize button also works directly)
+        if shutil.which("xdotool"):
+            try:
+                res = subprocess.run(
+                    ["xdotool", "getactivewindow", "windowminimize"],
+                    timeout=1.5,
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                if res.returncode == 0:
+                    return True
+            except Exception:
+                pass
+        return False
+
+    @app.post("/api/hud/minimize")
+    async def minimize_hud_window() -> dict[str, Any]:
+        """Minimize the JARVIS HUD window cleanly without shutting down the session."""
+        minimized = await asyncio.to_thread(_minimize_hud_app_windows)
+        return {"ok": True, "minimized": minimized}
+
     @app.post("/api/hud/dismiss")
     async def dismiss_hud_window(manual: bool = False) -> dict[str, Any]:
         """Close the dedicated fullscreen JARVIS Chrome --app window and immediately re-lock Face ID."""

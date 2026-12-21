@@ -86,7 +86,8 @@ def _launch_chromium_app(url: str, settings: JarvisSettings, compact: bool = Fal
     hud_profile = settings.data_dir / "hud_app_profile"
     hud_profile.mkdir(parents=True, exist_ok=True)
     for path in resolved_bins:
-        # Dedicated --user-data-dir ensures Chrome opens truly full-screen & suppresses Chrome nag popups!
+        # Dedicated --user-data-dir keeps JARVIS isolated, suppresses Chrome nag popups,
+        # and --start-maximized preserves native OS Minimize / Maximize / Close titlebar buttons!
         args = [
             path,
             f"--user-data-dir={hud_profile}",
@@ -101,10 +102,12 @@ def _launch_chromium_app(url: str, settings: JarvisSettings, compact: bool = Fal
             "--class=jarvis-os",
             f"--app={url}",
         ]
+        if settings.os_name == "linux":
+            args.append("--ozone-platform-hint=auto")
         if compact:
             args.append("--window-size=760,640")
         else:
-            args.append("--start-fullscreen")
+            args.append("--start-maximized")
         popen_kw: dict = {}
         if settings.os_name != "windows":
             popen_kw["start_new_session"] = True
@@ -178,7 +181,8 @@ def launch_desktop_hud(
                 target_url,
                 width=width,
                 height=height,
-                fullscreen=not compact,
+                fullscreen=False,
+                maximized=not compact,
                 on_top=compact,
                 resizable=True,
             )

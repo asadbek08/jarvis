@@ -570,7 +570,8 @@ def _open_hud_window(url: str, settings: JarvisSettings, compact: bool = False) 
     gui_env = _resolve_gui_env(settings.os_name)
 
     for path in resolved_bins:
-        # Dedicated --user-data-dir ensures Chrome honors --start-fullscreen & suppresses Chrome nag popups!
+        # Dedicated --user-data-dir keeps JARVIS isolated, suppresses Chrome nag popups,
+        # and --start-maximized preserves native OS Minimize / Maximize / Close titlebar buttons!
         args = [
             path,
             f"--user-data-dir={hud_profile}",
@@ -590,7 +591,7 @@ def _open_hud_window(url: str, settings: JarvisSettings, compact: bool = False) 
         if compact:
             args.append("--window-size=760,640")
         else:
-            args.append("--start-fullscreen")
+            args.append("--start-maximized")
         popen_kw: dict[str, Any] = {
             "env": gui_env,
             "stdout": subprocess.DEVNULL,
