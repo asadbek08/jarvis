@@ -2518,6 +2518,87 @@ def test_universal_github_app_launcher_job_agent_detection_and_configs(
     assert sys_py and "python" in sys_py[0].lower()
 
 
+def test_yamnet_strict_three_class_and_gui_env_resolution(tmp_path: Path) -> None:
+    import numpy as np
+    from jarvis.audio.yamnet_classifier import (
+        IDX_CLAPPING,
+        IDX_FINGER_SNAP,
+        IDX_HANDS,
+        YamnetAudioClassifier,
+    )
+    from jarvis.wake_daemon import _resolve_gui_env
+
+    settings = make_settings(tmp_path)
+    clf = YamnetAudioClassifier(settings, auto_download=False)
+
+    # Inject a lightweight fake ONNX session to test full 521 -> 3-class (CLAP/SNAP/NOISE) collapse
+    class _FakeInput:
+        name = "waveform"
+        shape = (1, 15600)
+
+    class _FakeSession:
+        def __init__(self, probs: np.ndarray) -> None:
+            self._probs = probs
+
+        def get_inputs(self):
+            return [_FakeInput()]
+
+        def run(self, _out, _feed):
+            return [self._probs.reshape(1, -1)]
+
+    # 1. Ping/Glass/Chop noise with accidental weak Hands (0.31) -> strictly NOISE, rejected for clap
+    probs_noise = np.zeros(521, dtype=np.float32)
+    probs_noise[IDX_HANDS] = 0.31
+    probs_noise[476] = 0.35  # Ping
+    probs_noise[435] = 0.33  # Glass
+    probs_noise[432] = 0.33  # Chop
+    clf._session = _FakeSession(probs_noise)
+    dec_noise = clf.verify_gesture("clap", np.zeros(16000, dtype=np.float32))
+    assert dec_noise.accepted is False
+    assert dec_noise.predicted_class == "noise"
+    assert dec_noise.reason == "yamnet_noise"
+    assert "class=NOISE" in dec_noise.summary()
+    assert "Ping" not in dec_noise.summary() and "Glass" not in dec_noise.summary()
+
+    # 2. Loud close-mic clap with Cap gun saturation (0.91) + Clapping (0.68) + Hands (0.84) -> CLAP accepted, Clap > Noise
+    probs_loud_clap = np.zeros(521, dtype=np.float32)
+    probs_loud_clap[IDX_CLAPPING] = 0.68
+    probs_loud_clap[IDX_HANDS] = 0.84
+    probs_loud_clap[425] = 0.91  # Cap gun saturation
+    probs_loud_clap[421] = 0.74  # Gunshot saturation
+    clf._session = _FakeSession(probs_loud_clap)
+    dec_loud = clf.verify_gesture("clap", np.zeros(16000, dtype=np.float32))
+    assert dec_loud.accepted is True
+    assert dec_loud.predicted_class == "clap"
+    assert dec_loud.clap_prob > dec_loud.noise_prob
+    assert "class=CLAP" in dec_loud.summary()
+    assert "Cap gun" not in dec_loud.summary()
+
+    # 3. Clean mutual exclusion between CLAP and SNAP
+    probs_snap = np.zeros(521, dtype=np.float32)
+    probs_snap[IDX_FINGER_SNAP] = 0.62
+    probs_snap[IDX_CLAPPING] = 0.04
+    clf._session = _FakeSession(probs_snap)
+    assert clf.verify_gesture("snap", np.zeros(16000, dtype=np.float32)).accepted is True
+    dec_snap_as_clap = clf.verify_gesture("clap", np.zeros(16000, dtype=np.float32))
+    assert dec_snap_as_clap.accepted is False
+    assert dec_snap_as_clap.reason == "yamnet_was_snap"
+    assert dec_snap_as_clap.predicted_class == "snap"
+
+    clf._session = _FakeSession(probs_loud_clap)
+    dec_clap_as_snap = clf.verify_gesture("snap", np.zeros(16000, dtype=np.float32))
+    assert dec_clap_as_snap.accepted is False
+    assert dec_clap_as_snap.reason == "yamnet_was_clap"
+    assert dec_clap_as_snap.predicted_class == "clap"
+
+    # 4. Linux systemd GUI env resolver populates DISPLAY, WAYLAND_DISPLAY, and XDG_RUNTIME_DIR
+    gui_env = _resolve_gui_env("linux")
+    assert gui_env.get("DISPLAY")
+    assert gui_env.get("WAYLAND_DISPLAY")
+    assert gui_env.get("XDG_RUNTIME_DIR")
+
+
+
 
 
 

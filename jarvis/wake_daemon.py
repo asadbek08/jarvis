@@ -20,7 +20,7 @@ import time
 import webbrowser
 from collections import deque
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator
 
 import httpx
 import numpy as np
@@ -472,6 +472,62 @@ def _find_running_jarvis_url(settings: JarvisSettings) -> str | None:
     return url
 
 
+def _resolve_gui_env(os_name: str) -> dict[str, str]:
+    """Fetch fresh desktop GUI environment vars (especially XAUTHORITY / WAYLAND_DISPLAY after reboot)."""
+    import glob
+
+    env = dict(os.environ)
+    if os_name != "linux":
+        return env
+
+    uid = os.getuid() if hasattr(os, "getuid") else 1000
+    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{uid}")
+    env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path=/run/user/{uid}/bus")
+
+    gui_keys = (
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "XDG_SESSION_TYPE",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_DESKTOP",
+        "GNOME_SETUP_DISPLAY",
+    )
+    if shutil.which("systemctl"):
+        try:
+            out = subprocess.check_output(
+                ["systemctl", "--user", "show-environment"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=3.0,
+            )
+            for line in out.splitlines():
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    if k in gui_keys and v:
+                        env[k] = v
+        except Exception:
+            pass
+
+    env.setdefault("DISPLAY", ":0")
+    env.setdefault("WAYLAND_DISPLAY", "wayland-0")
+    xauth = env.get("XAUTHORITY", "")
+    if not xauth or not Path(xauth).exists():
+        rt_dir = env["XDG_RUNTIME_DIR"]
+        cands = sorted(
+            glob.glob(f"{rt_dir}/.mutter-Xwaylandauth.*"),
+            key=os.path.getmtime,
+            reverse=True,
+        )
+        if cands:
+            env["XAUTHORITY"] = cands[0]
+        elif (Path.home() / ".Xauthority").exists():
+            env["XAUTHORITY"] = str(Path.home() / ".Xauthority")
+    return env
+
+
 def _open_hud_window(url: str, settings: JarvisSettings, compact: bool = False) -> None:
     candidates = [
         "google-chrome",
@@ -482,40 +538,75 @@ def _open_hud_window(url: str, settings: JarvisSettings, compact: bool = False) 
         "msedge",
         "chrome",
     ]
+    resolved_bins: list[str] = []
+    for bin_name in candidates:
+        p = shutil.which(bin_name)
+        if p:
+            resolved_bins.append(p)
+    if settings.os_name == "macos":
+        for mp in (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        ):
+            if Path(mp).exists():
+                resolved_bins.append(mp)
+    elif settings.os_name == "windows":
+        for ek in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            base = os.environ.get(ek, "")
+            if not base:
+                continue
+            for rel in (
+                r"Google\Chrome\Application\chrome.exe",
+                r"Microsoft\Edge\Application\msedge.exe",
+                r"BraveSoftware\Brave-Browser\Application\brave.exe",
+            ):
+                wp = Path(base) / rel
+                if wp.exists():
+                    resolved_bins.append(str(wp))
+
     hud_profile = settings.data_dir / "hud_app_profile"
     hud_profile.mkdir(parents=True, exist_ok=True)
-    for bin_name in candidates:
-        path = shutil.which(bin_name)
-        if path:
-            # Dedicated --user-data-dir ensures Chrome honors --start-fullscreen & suppresses Chrome nag popups!
-            args = [
-                path,
-                f"--user-data-dir={hud_profile}",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--noerrdialogs",
-                "--disable-infobars",
-                "--disable-component-update",
-                "--check-for-update-interval=31536000",
-                "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT",
-                "--autoplay-policy=no-user-gesture-required",
-                "--class=jarvis-os",
-                f"--app={url}",
-            ]
-            if compact:
-                args.append("--window-size=760,640")
-            else:
-                args.append("--start-fullscreen")
-            popen_kw: dict[str, Any] = {
-                "stdout": subprocess.DEVNULL,
-                "stderr": subprocess.DEVNULL,
-            }
-            if os.name != "nt":
-                popen_kw["start_new_session"] = True
-            else:
-                popen_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            subprocess.Popen(args, **popen_kw)
+    gui_env = _resolve_gui_env(settings.os_name)
+
+    for path in resolved_bins:
+        # Dedicated --user-data-dir ensures Chrome honors --start-fullscreen & suppresses Chrome nag popups!
+        args = [
+            path,
+            f"--user-data-dir={hud_profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--noerrdialogs",
+            "--disable-infobars",
+            "--disable-component-update",
+            "--check-for-update-interval=31536000",
+            "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT",
+            "--autoplay-policy=no-user-gesture-required",
+            "--class=jarvis-os",
+            f"--app={url}",
+        ]
+        if settings.os_name == "linux":
+            args.append("--ozone-platform-hint=auto")
+        if compact:
+            args.append("--window-size=760,640")
+        else:
+            args.append("--start-fullscreen")
+        popen_kw: dict[str, Any] = {
+            "env": gui_env,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if os.name != "nt":
+            popen_kw["start_new_session"] = True
+        else:
+            popen_kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        proc = subprocess.Popen(args, **popen_kw)
+        time.sleep(0.35)
+        if proc.poll() is None or proc.returncode == 0:
             return
+    if settings.os_name == "linux" and shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", url], env=gui_env, start_new_session=True)
+        return
     webbrowser.open(url)
 
 
@@ -547,6 +638,7 @@ def summon_jarvis_hud(
             else [sys.executable, "-m", "jarvis.cli", "ui", "--no-open"]
         )
         popen_kw2: dict[str, Any] = {
+            "env": _resolve_gui_env(settings.os_name),
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
         }
@@ -698,7 +790,7 @@ def run_wake_daemon(
     if sound_profile.status()["calibrated"]:
         log("Loaded personalized acoustic profile (~/.jarvis-os/sound_profile.json).")
     if yamnet.available:
-        log("Loaded YAMNet ONNX 521-class Stage-2 audio verifier (~5.5ms CPU, hybrid mode active).")
+        log("Loaded 3-class Stage-2 audio verifier (CLAP / SNAP / NOISE, ~5.5ms CPU).")
     else:
         log("YAMNet ONNX unavailable — running personal DSP profile + spectral gates.")
 
